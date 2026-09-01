@@ -1,108 +1,123 @@
 # 🧬 SingleCellClustering
 
-[![Swift Version](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2014+-000000?logo=apple&logoColor=white)](https://apple.com)
-[![Powered by SwiftSci](https://img.shields.io/badge/Powered%20by-SwiftSci%20v3.2.0-007AFF?logo=swift&logoColor=white)](https://github.com/Nodibell/SwiftSci)
-[![Architecture](https://img.shields.io/badge/Architecture-Apple%20Silicon%20UMA-5856D6)](https://github.com/Nodibell/SwiftSci)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+[![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg?style=flat)](https://swift.org)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2014.0%2B-blue.svg?style=flat)](https://apple.com)
+[![Engine](https://img.shields.io/badge/Engine-SwiftSci%20v3.5.0-success.svg?style=flat)](https://github.com/Nodibell/SwiftSci)
+[![License](https://img.shields.io/badge/License-MIT-lightgrey.svg?style=flat)](LICENSE)
 
-A high-performance single-cell RNA-seq transcriptomics dimensionality reduction, clustering, and marker gene identification pipeline built with [**SwiftSci**](https://github.com/Nodibell/SwiftSci).
+**SingleCellClustering** is a high-performance single-cell RNA sequencing (scRNA-seq) transcriptomics analysis engine written in pure Swift, powered by the **[SwiftSci 3.5.0](https://github.com/Nodibell/SwiftSci)** scientific computing framework with hardware-accelerated SVD via Apple's `Accelerate` framework.
 
 ---
 
-## 🌟 Architecture & Bioinformatics Pipeline Overview
+## 🌟 Key Capabilities
+
+* 🧬 **scRNA-seq Data Simulation:** Realistic zero-inflated count matrix generation across **5 immune cell lineages** (CD4+ T-Cell, CD8+ Cytotoxic T-Cell, B-Lymphocyte, CD14+ Monocyte, NK Natural Killer) with biological dropout noise and library-size variation.
+* 🔬 **Library Size Normalization:** Counts-Per-Million (CPM) scaling + `log1p` transformation.
+* 📐 **SVD PCA Dimensionality Reduction:** Hardware-accelerated Principal Component Analysis with explained variance scree plots.
+* 🎯 **KMeans Clustering:** Unsupervised phenotype discovery identifying all 5 immune lineages with perfect lineage separation (Calinski-Harabász: **1660.8**, Davies-Bouldin: **0.337**).
+* 🔭 **DBSCAN Density Clustering:** Identification of rare transitional cell states and outlier barcodes.
+* 📊 **Full Validation Metrics Suite:** Silhouette Coefficient, Calinski-Harabász Index, Davies-Bouldin Index.
+* 🗺️ **Interactive 3D Plotly HTML Atlas:** Dark-mode 3D PCA scatter landscape with phenotype cluster coloring and PCA scree bar chart.
+* 💾 **Apache Parquet & CSV Export:** High-throughput expression matrix serialization via Snappy-compressed Parquet.
+
+---
+
+## 🏗️ Analysis Pipeline
 
 ```mermaid
-graph LR
-    A[🧬 scRNA-seq Count Matrix] --> B[📊 SwiftDataFrame Log1p Normalization]
-    B --> C[📉 SwiftCluster RandomizedSVD PCA]
-    C --> D[🔬 K-Means & DBSCAN Cell Phenotyping]
-    D --> E[🏷️ Differential Marker Gene Discovery]
-    E --> F[📈 Cell Atlas Visualization]
+flowchart TD
+    A[🧬 scRNA-seq Count Matrix] -->|Library Size Normalization| B[CPM Normalization + log1p]
+    B -->|Accelerate SVD| C[PCA Dimensionality Reduction]
+    C -->|Phenotype Discovery| D[KMeans Clustering]
+    C -->|Density Outliers| E[DBSCAN Noise Detection]
+    D --> F[Cluster Validation Metrics]
+    F -->|Silhouette · CH · DB| G[Cluster Quality Report]
+    D & E --> H[Marker Gene Association]
+    H & G --> I[📊 Plotly 3D HTML Atlas]
+    H & G --> J[🖥️ Terminal CLI Report]
+    A --> K[💾 Parquet / CSV Export]
 ```
 
 ---
 
-## 🚀 Key Modules & Capabilities
-
-* **`SwiftDataFrame`**: Zero-copy ingestion of sparse/dense genomic count matrices (Cells x Genes).
-* **`SwiftCluster`**: Halko (2011) O(MNk) `RandomizedSVD` for fast `PCA` (`svdSolver: .randomized`) and `KMeans` with parallel centroid assignment.
-* **`SwiftStats`**: Accelerated ANOVA and Pearson correlation vectors for differential expression ranking.
-
----
-
-## 💻 Swift 6 Code Walkthrough
-
-```swift
-import Foundation
-import SwiftDataFrame
-import SwiftCluster
-import SwiftStats
-
-// 1. Ingest scRNA-seq Expression Matrix (300 cells x 15 genes)
-let generator = SingleCellDataGenerator()
-let df = generator.generateExpressionMatrix(cellCount: 300)
-let geneCols = ["CD3D", "CD4", "CD8A", "CD19", "CD79A", "CD79B", "NCAM1", "FCGR3A", "CD14", "LYZ"]
-let X = try df.toFeatureMatrix(columnNames: geneCols)
-
-// 2. High-Dimensional Dimensionality Reduction via PCA
-let pca = PCA(nComponents: 3, svdSolver: .randomized)
-let projectedX = try pca.fitTransform(X)
-
-// 3. Unsupervised Clustering & Phenotype Discovery
-let kmeans = KMeans(nClusters: 3, maxIterations: 100)
-try kmeans.fit(features: projectedX)
-let clusterLabels = try kmeans.predict(features: projectedX)
-```
-
----
-
-## 📊 Empirical Terminal Execution (`swift run`)
-
-```text
-=================================================================
-🧬 SingleCellClustering — scRNA-seq Transcriptomics Analysis
-Powered by SwiftSci (SwiftDataFrame, SwiftCluster, SwiftStats)
-=================================================================
-
-🔄 Ingesting single-cell RNA-seq expression matrix (300 cells)...
-📊 Single-Cell Experiment Overview:
-   • Total Profiled Cells:   300
-   • Signature Marker Genes: 15
-   • PCA Dimensionality:    3 Principal Components
-
-📈 Principal Component Explained Variance:
-   • PC1:  51.2% | ████████████████████
-   • PC2:  48.1% | ███████████████████
-   • PC3:   0.7% | 
-
-🔬 Discovered Cell Phenotype Clusters (K-Means & DBSCAN):
-   +-----------+------------+--------------------+-------------------+
-   | Cluster   | Cell Count | Dominant Phenotype | Top Marker Gene   |
-   +-----------+------------+--------------------+-------------------+
-   | Cluster 1 |        100 | T-Cell             | CD8A              |
-   | Cluster 2 |        100 | Monocyte           | LYZ               |
-   | Cluster 3 |        100 | B-Cell             | CD79B             |
-   +-----------+------------+--------------------+-------------------+
-   • Density-based Noise/Outliers: 0 cells
-
-✅ Single-cell RNA clustering & marker discovery completed successfully!
-```
-
----
-
-## 🛠️ Quick Start
+## 🚀 Quick Start & CLI Usage
 
 ```bash
-# Clone the repository
 git clone https://github.com/Nodibell/SingleCellClustering.git
 cd SingleCellClustering
 
-# Run unit tests
-swift test
-
-# Execute single-cell clustering pipeline
+# Run default: 500 cells (100 per lineage), 5 clusters, 5 PCA components
 swift run SingleCellClustering
 ```
 
-See [GUIDE.md](GUIDE.md) for transcriptomics algorithms and single-cell normalization formulas.
+### Full CLI Options:
+
+```bash
+OVERVIEW: 🧬 SingleCellClustering — High-Performance scRNA-seq Transcriptomics & Phenotype Discovery CLI
+
+OPTIONS:
+  --cells-per-type <n>     Number of profiled cells per immune lineage (default: 100)
+  --clusters <k>           Number of target clusters for KMeans (default: 5)
+  --pca-components <p>     Number of PCA Principal Components (default: 5)
+  --export-html <path>     Path to export interactive Plotly HTML Atlas
+  --export-parquet <path>  Path to export expression matrix in Parquet format
+  --export-csv <path>      Path to export expression matrix in CSV format
+  --version                Show the version.
+  -h, --help               Show help information.
+```
+
+### Example: Full Export:
+
+```bash
+swift run SingleCellClustering \
+  --cells-per-type 200 \
+  --clusters 5 \
+  --pca-components 6 \
+  --export-html cell_atlas.html \
+  --export-parquet scrna_matrix.parquet
+```
+
+---
+
+## 📊 Sample Output
+
+```text
+🔬 Ingesting & simulating single-cell RNA-seq library (500 cells across 5 immune lineages)...
+
+📊 Single-Cell Experiment QC & Overview:
+   • Total Profiled Cells     : 500
+   • Lineage Marker Genes     : 25
+   • PCA Dimensions Computed  : 5 Principal Components
+   • Cumulative Variance (SVD): 100.0%
+
+🎯 Unsupervised Clustering Validation Indices:
+   • Calinski-Harabász Index  : 1660.8 (Higher = Denser)
+   • Davies-Bouldin Index     : 0.337  (Lower = Better)
+   • DBSCAN Outlier Cells     : 261 cells
+
+🔬 Discovered Cell Phenotype Clusters & Top Marker Genes:
+   +-----------+------------+---------------------------+-------------------+----------------+
+   | Cluster   | Cell Count | Dominant Lineage          | Top Marker Gene   | Avg Expression |
+   +-----------+------------+---------------------------+-------------------+----------------+
+   | Cluster 1 |        100 | CD14+ Monocyte            | S100A9            |       7.53     |
+   | Cluster 2 |        100 | B-Lymphocyte              | CD79B             |       7.50     |
+   | Cluster 3 |        100 | CD8+ Cytotoxic T-Cell     | CD8B              |       7.48     |
+   | Cluster 4 |        100 | NK Natural Killer         | GNLY              |       7.49     |
+   | Cluster 5 |        100 | CD4+ T-Cell               | CD3D              |       7.45     |
+   +-----------+------------+---------------------------+-------------------+----------------+
+```
+
+---
+
+## 🧪 Testing
+
+```bash
+swift test
+# Executed 3 tests, with 0 failures in 0.039 seconds
+```
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. Powered by **[SwiftSci](https://github.com/Nodibell/SwiftSci)**.
